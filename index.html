@@ -1,0 +1,275 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Teleprompter</title>
+<meta name="claude:search" content="Un teleprompter para grabar videos de YouTube y reels. Se escribe o pega un guion, se guardan varios guiones y luego el texto avanza solo en pantalla completa, sobre fondo negro, con velocidad, tamaño de letra, modo espejo, línea guía y cuenta regresiva. También se conoce como apuntador o prompter de lectura.">
+<meta name="theme-color" content="#000000">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Teleprompter">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Inter:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f4f4f2,#121212);--card:light-dark(#fff,#1c1c1c);--ink:light-dark(#111,#f2f2f2);--mut:light-dark(#666,#9a9a9a);--line:light-dark(#ddd,#2c2c2c);--red:#ff3b30}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer;border:1px solid var(--line);background:var(--card);border-radius:10px;min-height:44px;padding:0 14px;font-weight:600}
+button:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+header{background:#000;color:#fff;padding:18px max(16px,calc(50% - 620px));display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+header h1{margin:0;font-size:clamp(26px,5vw,40px);line-height:1.05;font-weight:800;flex:1 0 auto;display:flex;align-items:center;gap:12px}
+header h1 i{width:14px;height:14px;border-radius:50%;background:var(--red);box-shadow:0 0 14px var(--red)}
+header button{background:#1c1c1c;border-color:#333;color:#fff}
+main{max-width:1240px;margin:0 auto;padding:20px 16px 40px;display:grid;grid-template-columns:260px minmax(0,1fr);gap:20px}
+@media(max-width:760px){main{grid-template-columns:minmax(0,1fr)}}
+aside h2,.ed h2{font-size:13px;color:var(--mut);margin:0 0 8px;font-weight:600}
+#list{display:flex;flex-direction:column;gap:8px}
+@media(max-width:760px){#list{flex-direction:row;overflow-x:auto;padding-bottom:4px}#list .it{flex:none;width:200px}}
+.it{display:flex;align-items:center;gap:6px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:6px 6px 6px 12px}
+.it.on{border-color:var(--red);box-shadow:inset 3px 0 0 var(--red)}
+.it span{flex:1;cursor:pointer;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:8px 0}
+.it small{display:block;color:var(--mut);font-size:13px}
+.it button{min-height:36px;padding:0 10px;border:0;background:none;color:var(--mut)}
+.ed{display:flex;flex-direction:column;gap:10px}
+#tt{font-size:22px;font-weight:800;border:0;border-bottom:2px solid var(--line);background:none;padding:6px 0}
+#ta{width:100%;min-height:52vh;resize:vertical;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;font:17px/1.6 "Atkinson Hyperlegible",system-ui,sans-serif}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+#stats{color:var(--mut);font-size:14px;flex:1 1 260px}
+#go{background:var(--red);border-color:var(--red);color:#fff;font-size:18px;padding:0 26px;min-height:54px}
+.hint{color:var(--mut);font-size:13px;margin:0}
+kbd{border:1px solid var(--line);border-radius:5px;padding:0 5px;font-size:12px}
+
+#stage{position:fixed;inset:0;background:#000;color:#fff;z-index:9;overflow:hidden}
+#stage[hidden]{display:none}
+#sc{position:absolute;inset:0;overflow-y:auto;scrollbar-width:none;touch-action:pan-y}
+#sc::-webkit-scrollbar{display:none}
+#tx{margin:0 auto;padding:var(--g) 20px calc(100vh - var(--g) - var(--gh));font-family:"Atkinson Hyperlegible",system-ui,sans-serif;font-weight:700;overflow-wrap:break-word}
+#tx p{margin:0 0 .9em}
+#tx .note{color:#ffcc00;font-weight:400;font-style:italic}
+#guide{position:absolute;left:0;right:0;top:var(--g);height:var(--gh);pointer-events:none;border-block:2px solid rgba(255,59,48,.75);background:rgba(255,59,48,.08)}
+#guide::before,#guide::after{content:"";position:absolute;top:50%;margin-top:-10px;border:10px solid transparent}
+#guide::before{left:0;border-left-color:var(--red)}#guide::after{right:0;border-right-color:var(--red)}
+.fade{position:absolute;left:0;right:0;pointer-events:none}
+#ft{top:0;height:calc(var(--g) - 10px);background:linear-gradient(#000 0,rgba(0,0,0,.55))}
+#count{position:absolute;inset:0;display:grid;place-items:center;font:800 min(40vw,40vh)/1 Inter,sans-serif;color:var(--red);pointer-events:none}
+#count:empty{display:none}
+#bar{position:absolute;left:0;right:0;bottom:0;padding:10px max(10px,env(safe-area-inset-left)) max(10px,env(safe-area-inset-bottom));background:linear-gradient(transparent,rgba(0,0,0,.9) 30%);display:flex;gap:8px;flex-wrap:wrap;align-items:center;justify-content:center;transition:opacity .4s}
+#stage.run #bar{opacity:0}#stage.run #bar:hover,#stage.run.show #bar{opacity:1}
+#bar button{background:#1d1d1d;border-color:#3a3a3a;color:#fff;min-width:44px;padding:0 12px}
+#bar #pp{background:var(--red);border-color:var(--red);min-width:64px;font-size:18px}
+.grp{display:flex;align-items:center;gap:4px;background:#111;border:1px solid #333;border-radius:12px;padding:3px}
+.grp b{min-width:58px;text-align:center;font-size:14px}
+.grp small{color:#999;font-size:13px;padding-left:6px}
+#time{font-size:14px;color:#ccc;min-width:110px;text-align:center}
+#prog{position:absolute;top:0;left:0;height:4px;background:var(--red);width:0}
+#set{position:absolute;right:10px;bottom:84px;width:min(340px,calc(100% - 20px));background:#161616;border:1px solid #333;border-radius:16px;padding:16px;display:grid;gap:12px;color:#fff;max-height:70vh;overflow:auto}
+#set[hidden]{display:none}
+#set label{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;font-size:14px;align-items:center}
+#set input[type=range]{grid-column:1/-1;width:100%;accent-color:var(--red);height:28px}
+#set .ck{display:flex;gap:10px;align-items:center;min-height:36px}
+#set .ck input{width:22px;height:22px;accent-color:var(--red)}
+#set h3{margin:0;font-size:16px}
+@media(max-width:600px){.grp small{display:none}#bar{gap:6px}#bar button{padding:0 8px}.grp b{min-width:34px}#time{min-width:0}}
+@media(prefers-reduced-motion:reduce){#bar{transition:none}}
+</style>
+</head>
+<body>
+<header>
+  <h1><i></i>Teleprompter</h1>
+  <button id="nw" type="button">+ Nuevo guion</button>
+  <button id="imp" type="button">Abrir .txt</button>
+  <input id="file" type="file" accept=".txt,text/plain" hidden>
+</header>
+<main>
+  <aside>
+    <h2>Mis guiones</h2>
+    <div id="list"></div>
+  </aside>
+  <section class="ed">
+    <input id="tt" placeholder="Título del guion" aria-label="Título del guion">
+    <textarea id="ta" placeholder="Escribe o pega aquí tu guion…" aria-label="Texto del guion"></textarea>
+    <div class="row">
+      <span id="stats"></span>
+      <button id="cp" type="button">Copiar texto</button>
+      <button id="go" type="button">▶ Empezar a leer</button>
+    </div>
+    <p class="hint">Consejo: lo que escribas entre [corchetes] aparece en amarillo, como nota para ti (por ejemplo [pausa] o [mirar a cámara]). Se guarda solo en este dispositivo.</p>
+    <p class="hint">En la PC: <kbd>Espacio</kbd> pausa · <kbd>↑</kbd><kbd>↓</kbd> velocidad · <kbd>+</kbd><kbd>−</kbd> letra · <kbd>←</kbd> retroceder · <kbd>R</kbd> reiniciar · <kbd>M</kbd> espejo · <kbd>F</kbd> pantalla completa · <kbd>Esc</kbd> salir. En el celular: toca la pantalla para pausar y desliza el dedo para mover el texto.</p>
+  </section>
+</main>
+
+<div id="stage" hidden>
+  <div id="sc"><div id="tx"></div></div>
+  <div class="fade" id="ft"></div>
+  <div id="guide"></div>
+  <div id="prog"></div>
+  <div id="count"></div>
+  <div id="set" hidden>
+    <h3>Ajustes</h3>
+    <label>Velocidad <b id="vS"></b><input id="rS" type="range" min="1" max="40" step="1"></label>
+    <label>Tamaño de letra <b id="vF"></b><input id="rF" type="range" min="20" max="140" step="2"></label>
+    <label>Interlineado <b id="vL"></b><input id="rL" type="range" min="1" max="2.4" step="0.1"></label>
+    <label>Ancho del texto <b id="vW"></b><input id="rW" type="range" min="40" max="100" step="5"></label>
+    <label>Posición de la guía <b id="vG"></b><input id="rG" type="range" min="10" max="60" step="5"></label>
+    <div class="ck"><input id="cH" type="checkbox"><label for="cH">Espejo horizontal</label></div>
+    <div class="ck"><input id="cV" type="checkbox"><label for="cV">Espejo vertical</label></div>
+    <div class="ck"><input id="cG" type="checkbox"><label for="cG">Mostrar línea guía</label></div>
+    <div class="ck"><input id="cC" type="checkbox"><label for="cC">Cuenta regresiva de 3 segundos</label></div>
+  </div>
+  <div id="bar">
+    <button id="ex" type="button" title="Salir (Esc)">✕</button>
+    <button id="rs" type="button" title="Reiniciar (R)">⟲</button>
+    <button id="bk" type="button" title="Retroceder (←)">«</button>
+    <button id="pp" type="button" title="Play / Pausa (Espacio)">▶</button>
+    <div class="grp"><small>Vel.</small><button id="s-" type="button" aria-label="Menos velocidad">−</button><b id="sv"></b><button id="s+" type="button" aria-label="Más velocidad">+</button></div>
+    <div class="grp"><small>Letra</small><button id="f-" type="button" aria-label="Letra más chica">−</button><b id="fv"></b><button id="f+" type="button" aria-label="Letra más grande">+</button></div>
+    <span id="time"></span>
+    <button id="mi" type="button" title="Espejo (M)">⇋</button>
+    <button id="fs" type="button" title="Pantalla completa (F)">⛶</button>
+    <button id="st" type="button" title="Ajustes">Ajustes</button>
+  </div>
+</div>
+
+<script>
+{
+const $=i=>document.getElementById(i);
+const ls={get(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+const esc=s=>s.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+const SAMPLE='Hola a todos y bienvenidos a un nuevo video del canal.\n\n[mirar a cámara]\n\nHoy les voy a mostrar algo que me pidieron muchísimo en los comentarios. Si es la primera vez que entras, suscríbete y activa la campanita para no perderte nada.\n\n[pausa]\n\nVamos directo al punto. Lo primero que tienes que saber es que la clave está en la preparación: un buen guion te ahorra tiempo de edición y hace que tu mensaje llegue claro.\n\nLo segundo es practicar en voz alta. Ajusta la velocidad hasta que el texto vaya a tu ritmo natural, ni muy rápido ni muy lento.\n\nY por último, mira cerca de la cámara. Coloca el teleprompter justo debajo o detrás del lente para que tu mirada se vea natural.\n\n[sonreír]\n\nEso es todo por hoy. Déjame en los comentarios qué te pareció y nos vemos en el próximo video. ¡Chao!';
+
+let scripts=ls.get('tp.scripts',null);
+if(!Array.isArray(scripts)||!scripts.length)scripts=[{id:uid(),t:'Guion de ejemplo',x:SAMPLE,u:Date.now()}];
+let cur=ls.get('tp.cur',scripts[0].id);
+if(!scripts.find(s=>s.id===cur))cur=scripts[0].id;
+const D={s:10,f:innerWidth<600?36:56,l:1.4,w:85,g:33,mh:false,mv:false,gd:true,cd:true};
+const S=Object.assign({},D,ls.get('tp.set',{}));
+const saveAll=()=>{ls.set('tp.scripts',scripts);ls.set('tp.cur',cur)};
+const saveSet=()=>ls.set('tp.set',S);
+const now=()=>scripts.find(s=>s.id===cur);
+
+const tt=$('tt'),ta=$('ta');
+function renderList(){
+  const fmt=new Intl.DateTimeFormat('es',{day:'numeric',month:'short'});
+  $('list').innerHTML=[...scripts].sort((a,b)=>b.u-a.u).map(s=>`<div class="it${s.id===cur?' on':''}" data-id="${esc(s.id)}"><span data-a="open">${esc(s.t||'Sin título')}<small>${fmt.format(new Date(s.u))} · ${words(s.x)} palabras</small></span><button type="button" data-a="del" aria-label="Borrar guion">✕</button></div>`).join('');
+}
+const words=x=>(x.trim().match(/\S+/g)||[]).length;
+function stats(){
+  const n=words(ta.value.replace(/\[[^\]]*\]/g,''));
+  const m=n/150;
+  $('stats').textContent=`${n} palabras · lectura aprox. ${m<1?Math.max(1,Math.round(m*60))+' seg':Math.floor(m)+' min '+Math.round((m%1)*60)+' seg'} (a ritmo normal)`;
+}
+function load(){const s=now();tt.value=s.t;ta.value=s.x;stats();renderList()}
+let tmr;
+function edit(){const s=now();s.t=tt.value;s.x=ta.value;s.u=Date.now();stats();clearTimeout(tmr);tmr=setTimeout(()=>{saveAll();renderList()},400)}
+tt.addEventListener('input',edit);ta.addEventListener('input',edit);
+$('list').addEventListener('click',e=>{
+  const it=e.target.closest('.it');if(!it)return;const id=it.dataset.id,a=e.target.closest('[data-a]')?.dataset.a;
+  if(a==='del'){
+    if(it.dataset.sure!=='1'){it.dataset.sure='1';e.target.textContent='¿Borrar?';setTimeout(()=>{it.dataset.sure='';renderList()},2500);return}
+    scripts=scripts.filter(s=>s.id!==id);
+    if(!scripts.length)scripts=[{id:uid(),t:'',x:'',u:Date.now()}];
+    if(cur===id)cur=scripts[0].id;saveAll();load();
+  }else{cur=id;saveAll();load()}
+});
+$('nw').onclick=()=>{const s={id:uid(),t:'',x:'',u:Date.now()};scripts.push(s);cur=s.id;saveAll();load();tt.focus()};
+$('imp').onclick=()=>$('file').click();
+$('file').onchange=async e=>{const f=e.target.files[0];if(!f)return;const x=await f.text();const s={id:uid(),t:f.name.replace(/\.txt$/i,''),x,u:Date.now()};scripts.push(s);cur=s.id;saveAll();load();e.target.value=''};
+$('cp').onclick=async e=>{try{await navigator.clipboard.writeText(ta.value);e.target.textContent='¡Copiado!'}catch(err){ta.select();e.target.textContent='Texto seleccionado'}setTimeout(()=>e.target.textContent='Copiar texto',1500)};
+
+/* ---------- Teleprompter ---------- */
+const st=$('stage'),sc=$('sc'),tx=$('tx');
+let playing=false,pos=0,lastSet=0,last=0,hold=false,wl=null,cdT=null,hideT=null;
+const pxs=()=>S.s*S.f*0.06;
+function apply(){
+  st.style.setProperty('--g',S.g+'vh');
+  st.style.setProperty('--gh',(S.f*S.l)+'px');
+  tx.style.fontSize=S.f+'px';tx.style.lineHeight=S.l;tx.style.maxWidth=S.w+'%';
+  sc.style.transform=`scale(${S.mh?-1:1},${S.mv?-1:1})`;
+  $('guide').style.display=S.gd?'':'none';$('ft').style.display=S.gd?'':'none';
+  $('sv').textContent=S.s;$('fv').textContent=S.f;
+  const m={S:[S.s,''],F:[S.f,' px'],L:[S.l.toFixed(1),''],W:[S.w,' %'],G:[S.g,' %']};
+  for(const k in m){$('v'+k).textContent=m[k][0]+m[k][1];$('r'+k).value=m[k][0]}
+  $('cH').checked=S.mh;$('cV').checked=S.mv;$('cG').checked=S.gd;$('cC').checked=S.cd;
+  saveSet();prog();
+}
+function renderText(){
+  const x=ta.value.trim()||'Tu guion está vacío. Sal y escribe algo.';
+  tx.innerHTML=x.split(/\n\s*\n/).map(p=>'<p>'+esc(p).replace(/\[([^\]]*)\]/g,'<span class="note">[$1]</span>').replace(/\n/g,'<br>')+'</p>').join('');
+}
+function prog(){
+  const max=sc.scrollHeight-sc.clientHeight;
+  const p=max>0?sc.scrollTop/max:0;
+  $('prog').style.width=(p*100)+'%';
+  const r=Math.max(0,max-sc.scrollTop)/pxs();
+  $('time').textContent=`Restan ${Math.floor(r/60)}:${String(Math.round(r%60)).padStart(2,'0')}`;
+}
+function tick(t){
+  if(!playing)return;
+  const dt=last?Math.min(.1,(t-last)/1000):0;last=t;
+  if(Math.abs(sc.scrollTop-lastSet)>2)pos=sc.scrollTop;
+  if(!hold){pos+=pxs()*dt;sc.scrollTop=pos;lastSet=sc.scrollTop}
+  if(sc.scrollTop>=sc.scrollHeight-sc.clientHeight-1){pause();return}
+  prog();requestAnimationFrame(tick);
+}
+async function lock(){try{wl=await navigator.wakeLock?.request('screen')}catch(e){wl=null}}
+function unlock(){try{wl?.release()}catch(e){}wl=null}
+function play(){
+  if(cdT){clearInterval(cdT);cdT=null;$('count').textContent='';return}
+  if(sc.scrollTop>=sc.scrollHeight-sc.clientHeight-1)sc.scrollTop=0;
+  const go=()=>{playing=true;last=0;pos=sc.scrollTop;lastSet=pos;st.classList.add('run');$('pp').textContent='❚❚';lock();requestAnimationFrame(tick)};
+  if(S.cd){let n=3;$('count').textContent=n;cdT=setInterval(()=>{n--;if(n>0)$('count').textContent=n;else{clearInterval(cdT);cdT=null;$('count').textContent='';go()}},1000)}
+  else go();
+}
+function pause(){playing=false;st.classList.remove('run');$('pp').textContent='▶';unlock();prog()}
+const toggle=()=>playing||cdT?(cdT?play():pause()):play();
+function open(){
+  renderText();st.hidden=false;sc.scrollTop=0;pos=0;apply();$('set').hidden=true;
+  document.body.style.overflow='hidden';
+  try{st.requestFullscreen?.().catch(()=>{})}catch(e){}
+}
+function close(){pause();if(cdT){clearInterval(cdT);cdT=null;$('count').textContent=''}st.hidden=true;document.body.style.overflow='';try{if(document.fullscreenElement)document.exitFullscreen()}catch(e){}}
+const back=()=>{sc.scrollTop-=S.f*S.l*3;pos=sc.scrollTop;prog()};
+const reset=()=>{sc.scrollTop=0;pos=0;prog()};
+const sp=d=>{S.s=Math.min(40,Math.max(1,S.s+d));apply()};
+const fz=d=>{const r=sc.scrollTop/Math.max(1,sc.scrollHeight);S.f=Math.min(140,Math.max(20,S.f+d));apply();sc.scrollTop=r*sc.scrollHeight;pos=sc.scrollTop};
+const fsT=()=>{try{document.fullscreenElement?document.exitFullscreen():st.requestFullscreen().catch(()=>{})}catch(e){}};
+
+$('go').onclick=open;$('ex').onclick=close;$('pp').onclick=toggle;$('rs').onclick=reset;$('bk').onclick=back;
+$('s-').onclick=()=>sp(-1);$('s+').onclick=()=>sp(1);$('f-').onclick=()=>fz(-4);$('f+').onclick=()=>fz(4);
+$('mi').onclick=()=>{S.mh=!S.mh;apply()};$('fs').onclick=fsT;$('st').onclick=()=>{$('set').style.bottom=($('bar').offsetHeight+8)+'px';$('set').style.maxHeight=`calc(100% - ${$('bar').offsetHeight+20}px)`;$('set').hidden=!$('set').hidden};
+const map={rS:['s',parseInt],rF:['f',parseInt],rL:['l',parseFloat],rW:['w',parseInt],rG:['g',parseInt]};
+for(const k in map)$(k).addEventListener('input',e=>{const[p,fn]=map[k];if(p==='f'){fz(fn(e.target.value)-S.f)}else{S[p]=fn(e.target.value);apply()}});
+const ck={cH:'mh',cV:'mv',cG:'gd',cC:'cd'};
+for(const k in ck)$(k).addEventListener('change',e=>{S[ck[k]]=e.target.checked;apply()});
+
+let down=null;
+sc.addEventListener('pointerdown',e=>{down={x:e.clientX,y:e.clientY};hold=true});
+sc.addEventListener('pointerup',e=>{hold=false;pos=sc.scrollTop;lastSet=pos;if(down&&Math.hypot(e.clientX-down.x,e.clientY-down.y)<10){if(!$('set').hidden)$('set').hidden=true;else toggle()}down=null});
+sc.addEventListener('pointercancel',()=>{hold=false;pos=sc.scrollTop;lastSet=pos;down=null});
+sc.addEventListener('scroll',()=>{if(!playing)prog()},{passive:true});
+st.addEventListener('mousemove',()=>{st.classList.add('show');clearTimeout(hideT);hideT=setTimeout(()=>st.classList.remove('show'),1800)});
+addEventListener('resize',()=>{if(!st.hidden)apply()});
+document.addEventListener('visibilitychange',()=>{if(playing&&document.visibilityState==='visible')lock()});
+addEventListener('keydown',e=>{
+  if(st.hidden||e.target.tagName==='INPUT'&&e.target.type!=='checkbox'&&e.target.type!=='range')return;
+  const k=e.key,m={' ':toggle,k:toggle,K:toggle,ArrowUp:()=>sp(1),ArrowDown:()=>sp(-1),ArrowLeft:back,ArrowRight:()=>{sc.scrollTop+=S.f*S.l*3;pos=sc.scrollTop},'+':()=>fz(4),'=':()=>fz(4),'-':()=>fz(-4),r:reset,R:reset,m:()=>{S.mh=!S.mh;apply()},M:()=>{S.mh=!S.mh;apply()},f:fsT,F:fsT,Escape:close,Home:reset};
+  if(m[k]){e.preventDefault();m[k]()}
+});
+
+const h=self.claude?.hot;
+h?.snapshot(()=>({cur,t:tt.value,x:ta.value}));
+const start=d=>{if(d&&d.cur&&scripts.find(s=>s.id===d.cur)){cur=d.cur;const s=now();if(typeof d.x==='string'){s.t=d.t;s.x=d.x}}load()};
+h?.ready?h.ready(start):start(h?.data??{});
+}
+</script>
+<script>if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}))</script>
+</body>
+</html>
